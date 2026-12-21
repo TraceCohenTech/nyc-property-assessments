@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, PROPERTY_COLUMNS, type PropertyRow } from "@/lib/db";
 import { displayOwner, isEntityOwner } from "@/lib/ownerPrivacy";
 import { parseFilters, ftsQuery, isBblLike } from "@/lib/explorer/query";
+import { maskOwnerRow, ftsOwnerMaskGuard } from "@/lib/ownerMasks";
 
 // The Explorer's workhorse: filters + sort + pagination against the SQLite/Turso
 // properties_v2 table. Dynamic — reads request.nextUrl.searchParams on every call, so this
@@ -42,7 +43,8 @@ export type PropertyListItem = {
   value_per_sqft: number | null;
 };
 
-export function toListItem(r: PropertyRow): PropertyListItem {
+export function toListItem(row: PropertyRow): PropertyListItem {
+  const r = maskOwnerRow(row);
   const units = r.residential_units || r.total_units || null;
   return {
     bbl: r.bbl,
@@ -91,8 +93,9 @@ export async function GET(request: NextRequest) {
         // Subquery (not a JOIN) — avoids the ambiguous-column error from properties_fts'
         // own bbl_full column colliding with properties_v2.bbl_full, and keeps column
         // references in the outer query unqualified everywhere else.
-        baseWhere = `id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) AND ${baseWhere}`;
-        baseParams = [ftsQuery(parsed.q), ...baseParams];
+        const guard = ftsOwnerMaskGuard(ftsQuery(parsed.q));
+        baseWhere = `id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) AND ${guard.sql} AND ${baseWhere}`;
+        baseParams = [ftsQuery(parsed.q), ...guard.args, ...baseParams];
       }
     }
 

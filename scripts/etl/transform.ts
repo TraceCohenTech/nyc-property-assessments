@@ -4,6 +4,7 @@
 
 import { classifyOwnerEntityType } from "../../lib/owners/classify";
 import { normalizeOwnerName } from "../../lib/owners/normalize";
+import { ownerMaskFor } from "../../lib/ownerMasks";
 import buildingClassCodes from "../../db/building_class_codes.json" with { type: "json" };
 
 const BOROUGH_NAMES: Record<string, string> = {
@@ -216,7 +217,8 @@ export function transformRow(fields: string[], sourceDataset: string): CleanRow 
   const taxClass = finTaxClass ?? tenTaxClass;
 
   const bldgClass = trimOrNull(f(72));
-  const ownerRaw = trimOrNull(f(73));
+  // Owner privacy requests (data/privacy/owner-masks.json) replace the City string at load time.
+  const ownerRaw = ownerMaskFor(bbl) ?? trimOrNull(f(73));
   const houseLo = trimOrNull(f(75));
   const houseHi = trimOrNull(f(76));
   const streetName = trimOrNull(f(77));

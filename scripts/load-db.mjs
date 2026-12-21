@@ -4,6 +4,10 @@
 import pg from "pg";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
+import { readFileSync } from "node:fs";
+
+// Owner privacy requests: BBL -> display name (see lib/ownerMasks.ts).
+const OWNER_MASKS = JSON.parse(readFileSync(new URL("../data/privacy/owner-masks.json", import.meta.url), "utf8")).masks;
 
 const CSV_PATH =
   "/private/tmp/claude-501/-Users-tracecohen/53b5d2a0-92e3-47c6-8be9-1fa515de539f/scratchpad/nyc_property_etl/property_search.csv";
@@ -110,7 +114,7 @@ async function main() {
     batch.push({
       bbl: (f[0] || "").slice(0, 12),
       borough: (f[1] || "").slice(0, 13),
-      owner: (f[4] || "").slice(0, 60) || null,
+      owner: (OWNER_MASKS[(f[0] || "").slice(0, 10)] ?? (f[4] || "")).slice(0, 60) || null,
       address: (f[5] || "").slice(0, 45) || null,
       zip: (f[6] || "").slice(0, 5) || null,
       bldg_class: (f[7] || "").slice(0, 4) || null,

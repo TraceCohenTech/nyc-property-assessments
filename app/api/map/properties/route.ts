@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { displayOwner, isEntityOwner } from "@/lib/ownerPrivacy";
+import { maskOwnerRow } from "@/lib/ownerMasks";
 import { parseFilters } from "@/lib/explorer/query";
 
 // Bbox-gated point layer for /map's high-zoom regime. Individual property points are only
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
       longitude: number;
     };
 
-    const points: MapPoint[] = (dataResult.rows as unknown as Row[]).map((r) => ({
+    const points: MapPoint[] = (dataResult.rows as unknown as Row[]).map(maskOwnerRow).map((r) => ({
       bbl: r.bbl,
       lat: r.latitude,
       lon: r.longitude,
