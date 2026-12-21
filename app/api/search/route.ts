@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { displayOwner } from "@/lib/ownerPrivacy";
 import { ftsQuery, isBblLike } from "@/lib/explorer/query";
+import { maskOwnerRow, ftsOwnerMaskGuard } from "@/lib/ownerMasks";
 
 // Legacy homepage quick-search endpoint (consumed by components/SearchTool.tsx). Originally
 // Neon-backed (see git history); cut over to the same SQLite/Turso properties_v2 table + FTS5
@@ -71,16 +72,17 @@ export async function GET(request: NextRequest) {
       // Address / owner text search using the FTS5 trigram index (replaces the old
       // Neon pg_trgm ILIKE-plus-similarity-sort query — same intent, ~2 orders of
       // magnitude faster; see PRODUCT_AUDIT.md for the prior 611ms seq-scan baseline).
+      const guard = ftsOwnerMaskGuard(ftsQuery(q));
       const result = await db.execute({
-        sql: `SELECT ${COLUMNS} FROM properties_v2 WHERE id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) ORDER BY market_value DESC LIMIT ?`,
-        args: [ftsQuery(q), LIMIT],
+        sql: `SELECT ${COLUMNS} FROM properties_v2 WHERE id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) AND ${guard.sql} ORDER BY market_value DESC LIMIT ?`,
+        args: [ftsQuery(q), ...guard.args, LIMIT],
       });
       rows = result.rows as unknown as Row[];
     }
 
     // Individual owners' real names never leave this route — only business/institutional/
     // government owners (per lib/ownerPrivacy.displayOwner) are passed through as-is.
-    const results: ResultRow[] = rows.map((r) => ({
+    const results: ResultRow[] = rows.map(maskOwnerRow).map((r) => ({
       bbl: r.bbl,
       borough: r.borough_name,
       owner: displayOwner(r.owner_raw),

@@ -2,6 +2,7 @@
 // component. Only called from Server Components / Route Handlers.
 import { cache } from "react";
 import { getDb, PROPERTY_COLUMNS, type PropertyRow, type OwnerGroupRow } from "@/lib/db";
+import { maskOwnerRow } from "@/lib/ownerMasks";
 
 export type PropertyDetail = {
   primary: PropertyRow;
@@ -45,7 +46,8 @@ export const getPropertyDetail = cache(async function getPropertyDetail(
     sql: `SELECT ${PROPERTY_COLUMNS.join(",")} FROM properties_v2 WHERE bbl = ? ORDER BY ease_code IS NOT NULL, ease_code ASC`,
     args: [baseBbl],
   });
-  const rows = result.rows as unknown as PropertyRow[];
+  // Owner privacy overrides (data/privacy/owner-masks.json) apply before anything reads the owner.
+  const rows = (result.rows as unknown as PropertyRow[]).map(maskOwnerRow);
   if (rows.length === 0) return null;
   const [primary, ...easements] = rows;
 
