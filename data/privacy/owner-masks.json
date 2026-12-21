@@ -1,0 +1,6 @@
+{
+  "_comment": "Owner privacy requests. BBL (10 digits) -> name to show instead of the City's owner string. Use \"Private Owner\" for a generic mask or the owner's requested name. Applied in the ETL (scripts/etl/transform.ts, scripts/load-db.mjs) and at read time (lib/ownerMasks.ts), so a data reload or an older database never shows the original name.",
+  "masks": {
+    "4021191029": "TA FAMILY TRUST"
+  }
+}

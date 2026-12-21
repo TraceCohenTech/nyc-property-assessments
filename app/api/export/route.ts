@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getDb, PROPERTY_COLUMNS, type PropertyRow } from "@/lib/db";
 import { parseFilters, ftsQuery, isBblLike, MAX_EXPORT_ROWS } from "@/lib/explorer/query";
+import { ftsOwnerMaskGuard } from "@/lib/ownerMasks";
 import { toListItem } from "../properties/route";
 
 // Streams a CSV of every property matching the current Explorer filter set (same URL param
@@ -85,8 +86,9 @@ export async function GET(request: NextRequest) {
       baseParams = [...baseParams, `${parsed.q}%`, `${parsed.q}%`];
     } else {
       // Subquery, not a JOIN — see the matching comment in app/api/properties/route.ts.
-      baseWhere = `id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) AND ${baseWhere}`;
-      baseParams = [ftsQuery(parsed.q), ...baseParams];
+      const guard = ftsOwnerMaskGuard(ftsQuery(parsed.q));
+      baseWhere = `id IN (SELECT rowid FROM properties_fts WHERE properties_fts MATCH ?) AND ${guard.sql} AND ${baseWhere}`;
+      baseParams = [ftsQuery(parsed.q), ...guard.args, ...baseParams];
     }
   }
 
